@@ -5,11 +5,18 @@
  */
 function accrueResources(PDO $pdo, int $userId): void
 {
-    // 1. Получаем last_tick
-    $stmt = $pdo->prepare('SELECT last_tick FROM users WHERE id = ?');
+       // ФИКС: расчёт минут делает MySQL — оба времени в одном часовом поясе
+    $stmt = $pdo->prepare('
+        SELECT last_tick,
+               TIMESTAMPDIFF(SECOND, last_tick, NOW()) / 60 AS minutes
+        FROM users WHERE id = ?
+    ');
     $stmt->execute([$userId]);
-    $lastTick = $stmt->fetchColumn();
-    if (!$lastTick) return;
+    $row = $stmt->fetch();
+    if (!$row || !$row['last_tick']) return;
+
+    $minutes = (float)$row['minutes'];
+    if ($minutes < 0.1) return;
 
     // 2. Сколько минут прошло
     $minutes = (time() - strtotime($lastTick)) / 60;
